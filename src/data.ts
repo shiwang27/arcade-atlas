@@ -1,0 +1,82 @@
+import type { Game, LeaderboardEntry } from "./types";
+
+export const games: Game[] = [
+  {
+    id: "neon-drift",
+    title: "Neon Drift",
+    studio: "Pixel Forge",
+    genre: "Arcade",
+    description: "Thread impossible corners, chase a clean line, and leave the city lights behind.",
+    accent: "violet",
+    icon: "✦",
+    players: "12.4k",
+    rating: "4.9",
+    progress: 72,
+    featured: true,
+  },
+  {
+    id: "orbital-echo",
+    title: "Orbital Echo",
+    studio: "Northstar Labs",
+    genre: "Puzzle",
+    description: "Bend gravity and route an explorer through a living orbital machine.",
+    accent: "cyan",
+    icon: "◌",
+    players: "8.1k",
+    rating: "4.7",
+  },
+  {
+    id: "mossbound",
+    title: "Mossbound",
+    studio: "Soft Current",
+    genre: "Adventure",
+    description: "A gentle platforming journey through a forest that remembers everything.",
+    accent: "green",
+    icon: "⌁",
+    players: "6.8k",
+    rating: "4.8",
+  },
+  {
+    id: "rally-zero",
+    title: "Rally Zero",
+    studio: "Circuit 9",
+    genre: "Racing",
+    description: "Build the fastest line across a storm-lit desert in a time attack sprint.",
+    accent: "orange",
+    icon: "↯",
+    players: "15.3k",
+    rating: "4.6",
+  },
+  {
+    id: "luma-garden",
+    title: "Luma Garden",
+    studio: "Tiny Bloom",
+    genre: "Simulation",
+    description: "Grow a pocket universe, one glowing seed and curious creature at a time.",
+    accent: "pink",
+    icon: "✿",
+    players: "4.2k",
+    rating: "4.9",
+  },
+  {
+    id: "signal-lost",
+    title: "Signal Lost",
+    studio: "Afterimage",
+    genre: "Strategy",
+    description: "Decode a fragmented transmission before the last relay goes dark.",
+    accent: "blue",
+    icon: "⌁",
+    players: "9.7k",
+    rating: "4.5",
+  },
+];
+
+export const leaderboard: LeaderboardEntry[] = [
+  { rank: 1, name: "Mira Chen", score: 98240, initials: "MC", tone: "gold" },
+  { rank: 2, name: "Dev Patel", score: 91480, initials: "DP", tone: "sky" },
+  { rank: 3, name: "Ari Stone", score: 87720, initials: "AS", tone: "pink" },
+  { rank: 4, name: "Noah Kim", score: 83110, initials: "NK", tone: "mint" },
+  { rank: 5, name: "You", score: 76840, initials: "YO", tone: "violet" },
+];
+
+export const genres = ["All games", "Arcade", "Puzzle", "Adventure", "Racing", "Simulation", "Strategy"];
