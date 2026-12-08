@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Neon Drift playable demo</title>
+    <style>
+      :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #090c15; }
+      body { display: grid; place-items: center; }
+      .game-shell { position: relative; width: 100%; height: 100%; min-height: 260px; overflow: hidden; background: #101831; }
+      canvas { display: block; width: 100%; height: 100%; }
+      .hud { position: absolute; inset: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 15px 17px; pointer-events: none; }
+      .hud-label { color: rgba(226, 232, 255, .7); font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .11em; text-transform: uppercase; }
+      .score { color: #e5ff9a; font-size: 20px; font-weight: 800; letter-spacing: -.06em; }
+      .center-card { position: absolute; top: 50%; left: 50%; width: min(250px, calc(100% - 35px)); padding: 21px; transform: translate(-50%, -50%); border: 1px solid rgba(189, 177, 255, .42); border-radius: 14px; text-align: center; background: rgba(12, 16, 34, .78); box-shadow: 0 18px 55px rgba(0, 0, 0, .35); backdrop-filter: blur(9px); }
+      .center-card[hidden] { display: none; }
+      .eyebrow { color: #aaa0fa; font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .13em; text-transform: uppercase; }
+      h1 { margin: 9px 0 7px; color: #fafaff; font-size: 25px; letter-spacing: -.07em; }
+      p { margin: 0 0 16px; color: #a1a8c1; font-size: 11px; line-height: 1.5; }
+      button { border: 0; border-radius: 8px; padding: 10px 15px; color: #11151d; background: #d5ff88; font: 700 11px ui-sans-serif, system-ui, sans-serif; cursor: pointer; }
+      button:hover { background: #ebffb6; }
+      button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+      .controls { position: absolute; right: 15px; bottom: 13px; left: 15px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+      .control-hint { color: rgba(230, 236, 255, .65); font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .finish-button { pointer-events: auto; border: 1px solid rgba(173, 185, 216, .28); padding: 7px 9px; color: #ccd3ec; background: rgba(20, 25, 48, .78); font-size: 10px; }
+      .finish-button:hover { color: #11151d; background: #d5ff88; }
+      .touch-controls { display: flex; gap: 7px; pointer-events: auto; }
+      .touch-controls button { width: 34px; height: 32px; padding: 0; color: #d9d4ff; background: rgba(38, 34, 75, .82); }
+      @media (min-width: 700px) { .touch-controls { display: none; } }
+    </style>
+  </head>
+  <body>
+    <main class="game-shell" aria-label="Neon Drift playable demo">
+      <canvas id="game" aria-label="Neon Drift game canvas"></canvas>
+      <div class="hud"><div><div class="hud-label">NEON DRIFT / RUN 01</div><div class="score" id="score">000000</div></div><div class="hud-label" id="status">READY</div></div>
+      <section class="center-card" id="start-card"><div class="eyebrow">Playable browser build</div><h1>Neon Drift</h1><p id="instructions">Use A/D or the arrow keys to dodge the city traffic and chase a clean line.</p><button id="start">Start run</button></section>
+      <div class="controls"><span class="control-hint">A / D or ← / → to steer</span><button class="finish-button" id="finish">Finish run</button><div class="touch-controls"><button id="left" aria-label="Steer left">←</button><button id="right" aria-label="Steer right">→</button></div></div>
+    </main>
+    <script>
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const scoreEl = document.getElementById('score');
+      const statusEl = document.getElementById('status');
+      const startCard = document.getElementById('start-card');
+      const instructions = document.getElementById('instructions');
+      const startButton = document.getElementById('start');
+      const state = { running: false, score: 0, lane: 1, obstacles: [], roadOffset: 0, lastFrame: 0, spawnClock: 0, elapsed: 0, pressed: { left: false, right: false } };
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const colors = ['#8d7dff', '#d5ff88', '#ff94c8', '#76dcff'];
+
+      function resize() { canvas.width = canvas.clientWidth * dpr; canvas.height = canvas.clientHeight * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+      window.addEventListener('resize', resize); resize();
+      function road() { const w = canvas.clientWidth, h = canvas.clientHeight; const roadWidth = Math.min(w * .68, 330); const left = (w - roadWidth) / 2; return { w, h, roadWidth, left, laneWidth: roadWidth / 3 }; }
+      function reset() { state.running = true; state.score = 0; state.lane = 1; state.obstacles = []; state.roadOffset = 0; state.spawnClock = 0; state.elapsed = 0; startCard.hidden = true; statusEl.textContent = 'LIVE'; }
+      function spawn() { state.obstacles.push({ lane: Math.floor(Math.random() * 3), y: -54, speed: 145 + Math.random() * 75, color: colors[Math.floor(Math.random() * colors.length)] }); }
+      function drawBackground(r) { const gradient = ctx.createLinearGradient(0, 0, 0, r.h); gradient.addColorStop(0, '#1f2d57'); gradient.addColorStop(.56, '#111a34'); gradient.addColorStop(1, '#090d1c'); ctx.fillStyle = gradient; ctx.fillRect(0, 0, r.w, r.h); ctx.fillStyle = 'rgba(217, 231, 255, .55)'; for (let i = 0; i < 22; i++) { const x = (i * 83) % r.w; const y = (i * 47) % (r.h * .55); ctx.fillRect(x, y, 1.5, 1.5); } }
+      function drawRoad(r) { ctx.fillStyle = '#0c1020'; ctx.fillRect(r.left, 0, r.roadWidth, r.h); ctx.strokeStyle = 'rgba(213, 255, 136, .15)'; ctx.lineWidth = 1; for (let i = 1; i < 3; i++) { const x = r.left + r.laneWidth * i; for (let y = -30 + (state.roadOffset % 60); y < r.h; y += 60) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 27); ctx.stroke(); } } ctx.strokeStyle = 'rgba(155, 145, 255, .4)'; ctx.beginPath(); ctx.moveTo(r.left, 0); ctx.lineTo(r.left, r.h); ctx.moveTo(r.left + r.roadWidth, 0); ctx.lineTo(r.left + r.roadWidth, r.h); ctx.stroke(); }
+      function car(x, y, color, player) { ctx.save(); ctx.translate(x, y); ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = player ? 15 : 7; ctx.beginPath(); ctx.roundRect(-15, -24, 30, 48, 9); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = player ? '#202445' : 'rgba(16, 20, 42, .85)'; ctx.fillRect(-10, -10, 20, 16); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(-10, -19, 5, 3); ctx.fillRect(5, -19, 5, 3); ctx.restore(); }
+      function draw() { const r = road(); drawBackground(r); drawRoad(r); const playerX = r.left + r.laneWidth * (state.lane + .5); car(playerX, r.h - 54, '#d5ff88', true); state.obstacles.forEach((item) => car(r.left + r.laneWidth * (item.lane + .5), item.y, item.color, false)); }
+      function endRun() { state.running = false; statusEl.textContent = 'RUN OVER'; startCard.hidden = false; startButton.textContent = 'Try again'; instructions.textContent = `You scored ${String(Math.floor(state.score)).padStart(6, '0')} points. Keep the line clean.`; parent.postMessage({ type: 'neon-drift-score', score: Math.floor(state.score) }, '*'); }
+      function frame(time) { const dt = Math.min((time - state.lastFrame) / 1000 || 0, .04); state.lastFrame = time; if (state.running) { state.elapsed += dt; state.score += dt * 120; state.roadOffset += dt * 180; state.spawnClock += dt; if (state.spawnClock > .85) { spawn(); state.spawnClock = 0; } state.obstacles.forEach((item) => item.y += item.speed * dt); state.obstacles = state.obstacles.filter((item) => item.y < road().h + 70); const r = road(), px = r.left + r.laneWidth * (state.lane + .5), py = r.h - 54; if (state.obstacles.some((item) => item.lane === state.lane && Math.abs(item.y - py) < 40) || state.elapsed >= 12) endRun(); scoreEl.textContent = String(Math.floor(state.score)).padStart(6, '0'); } draw(); requestAnimationFrame(frame); }
+      function steer(direction) { if (!state.running) return; state.lane = Math.max(0, Math.min(2, state.lane + direction)); }
+      function key(down, event) { const k = event.key.toLowerCase(); if (['arrowleft', 'a'].includes(k)) { event.preventDefault(); if (down && !state.pressed.left) steer(-1); state.pressed.left = down; } if (['arrowright', 'd'].includes(k)) { event.preventDefault(); if (down && !state.pressed.right) steer(1); state.pressed.right = down; } }
+      document.addEventListener('keydown', (event) => key(true, event)); document.addEventListener('keyup', (event) => key(false, event));
+      document.getElementById('left').addEventListener('click', () => steer(-1)); document.getElementById('right').addEventListener('click', () => steer(1)); document.getElementById('finish').addEventListener('click', endRun); startButton.addEventListener('click', reset);
+      parent.postMessage({ type: 'neon-drift-ready' }, '*'); requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
